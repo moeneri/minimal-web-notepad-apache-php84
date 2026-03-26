@@ -1,3 +1,8 @@
+<?php
+if (function_exists('send_security_headers')) {
+    send_security_headers();
+}
+?>
 <html>
 <head>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,22 +18,22 @@
 		font-size: large;
 	}
 	</style>
-	<title><?php if (isset($_GET['note'])) print $_GET['note']; ?></title>
+	<title><?php if (($note = requested_note_name()) !== null) echo note_title($note); ?></title>
 </head>
 <body onload="document.forms[0].password.focus();">
 <div class="center">
 <form method="POST">
-  <?php if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+  <?php if (server_value('REQUEST_METHOD') == 'POST') {
     ?>
-	Invalid password
+	密码不正确
   <?php
 } ?>
-	Password to access:</br>
+	请输入访问密码：</br>
 	<input type="password" name="password" autofocus>
-	<button type="submit">Go</button>
-	<p style="font-size: small">This note has a password<br><a href="<?php echo dirname($_SERVER['PHP_SELF']);?>">Create a new note</a></p>
+	<button type="submit">进入</button>
+	<p style="font-size: small">该笔记已启用密码保护<br><a href="<?php echo htmlspecialchars(rtrim(dirname(server_value('PHP_SELF', '/')), "/\\") ?: '/', ENT_QUOTES, 'UTF-8'); ?>">新建笔记</a></p>
 	<?php if ($allowReadOnlyView == "1") { ?>
-		<p style="font-size: small"><a href="<?php echo strtok($_SERVER["REQUEST_URI"],'?') . "?view"; ?>">View as Read Only</a></p>
+		<p style="font-size: small"><a href="<?php echo htmlspecialchars(request_uri_path() . '?view', ENT_QUOTES, 'UTF-8'); ?>">只读查看</a></p>
 	<?php } ?>
 </form>
 </div>

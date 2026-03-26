@@ -1,84 +1,177 @@
 
-# minimal-web-notepad
+# minimal-web-notepad-apache-php84
 
-This is a fork of the excellent [pereorga/minimalist-web-notepad](https://github.com/pereorga/minimalist-web-notepad) with additional functionality - the additional code does add size so not minimalist but still minimal at 10kb when minified and gzipped. If you want to go really minimalist then pereorga's implementation is under 3kb and that's not even minified! Password functionality is implemented by adding a header line to the text file which isn't displayed on the note ** be aware this does not encypt the contents, just limits access ** . The only server requirements are an Apache webserver with mod_rewrite enabled or an nginx webserver with ngx_http_rewrite_module and PHP enabled.
+一个适合 Apache 虚拟主机 / PHP 面板环境部署的极简网页记事本。
 
-![edit screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_edit.png)
+基于 [domOrielton/minimal-web-notepad](https://github.com/domOrielton/minimal-web-notepad) 进行整理与增强，针对 Apache + PHP 8.4、共享主机、中文界面和基础安全做了适配。
 
-Added functionality to [pereorga's](https://github.com/pereorga/minimalist-web-notepad) original:
+## 特性
 
- - view option for note with URLs hyperlinked (very useful for mobile)
- - password protection with option for read only access
- - view only link
- - show last saved time of note
- - copy note url, view only url and note text to clipboard
- - view note in sans-serif or mono font
- - ability to download note
- - list of available notes
- - turn features on and off to reduce page size if needed
+- 无数据库，所有笔记以文本文件形式保存在 `_notes/`
+- 适合 Apache + PHP 8.4，也适合常见 PHP 虚拟主机环境
+- 中文界面、中文按钮、中文提示
+- 自动保存 + 手动“保存”按钮
+- 支持 `Ctrl + S` 快速保存
+- 支持只读查看模式
+- 支持简洁输入模式：`?simple`
+- 支持复制链接、复制只读链接、下载笔记
+- 支持单条笔记密码
+- 支持全局密码模式
+- 支持“公开只读 / 读写受保护”组合配置
+- 默认禁用公开笔记列表密码入口，减少暴露面
+- 已加入基础安全加固：CSRF、防止 Host 头污染、Session 加固
 
-See demo at http://note.rf.gd/ or http://note.rf.gd/some-note-name-here. The demo doesn't have https so you will see password warnings in your browser - *do not* use it for anything other than a test.
+## 运行要求
 
-Screenshots
-------------
+- Apache
+- PHP 8.4 或更高版本
+- 开启 `mod_rewrite`
+- 允许使用 `.htaccess`
+- PHP 对项目目录具有基本读写权限
 
-**Note in View mode**
+## 快速部署
 
-![view screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_view.png)
+1. 将项目上传到网站目录。
+2. 确认 Apache 已开启 `mod_rewrite`。
+3. 确认站点允许读取 `.htaccess`。
+4. 首次访问时，程序会自动尝试创建 `_notes/` 和其中的保护用 `.htaccess`。
+5. 如果主机限制自动创建目录，请手动创建 `_notes/`，并保证 PHP 可写。
 
-**Responsive menu for mobile compatibility**
+## 默认访问方式
 
-![mobile menu screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_mobile_menu_expanded.png) ![mobile menu screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_mobile_menu.png)
+当前默认配置位于 `config.php`：
 
-**Mono font**
+```php
+$site_password_mode = false;
+$password = 'password';
+$default_global_access = 'public';
+```
 
-![mono display screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_mono.png)
+含义如下：
 
-**Password protection**
+- 默认可直接访问和只读查看
+- 默认不启用全站写入密码
+- 仍然可以给单条笔记单独设置密码
 
-![password protection screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_password.png)
+## 密码模式说明
 
-**Password prompt for protected note**
+项目现在有两层密码控制：
 
-![password prompt screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_password_prompt.png)
+1. 全站密码模式
+2. 单条笔记密码
 
-The 'View as Read Only' link shows the note text and nothing else
+### 1. 默认模式：公开访问
 
-**Links for copying to clipboard**
+```php
+$site_password_mode = false;
+$default_global_access = 'public';
+```
 
-![copy screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_copy.png)
+效果：
 
-**Note list** - generally only used for a URL that is not public, although the page is password protected
+- 所有人都可以访问编辑页和只读页
+- 可按需给某一条笔记单独设置密码
 
-![note list screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_notelist.png)
+### 2. 只保护写入
 
-If you don't want the note list to show then either set the $allow_noteslist parameter to false at the top of index.php or just rename `notelist.php` to something else. The password for the note list page is at the top of `notelist.php` - Protect\with('modules/protect_form.php', 'change the password here');
+```php
+$site_password_mode = true;
+$default_global_access = 'public';
+```
 
-**Alternative editing view**
+效果：
 
-There is also an alternative editing view that can be accessed by adding ?simple after the note e.g. /quick?simple. I personally find this view very useful for adding very quick notes on my phone - it has a small edit area at the top of the page and when you enter text and hit newline it adds it to the note and moves it to to the view that takes up the rest of the page. This view section shows URLs as clickable links. You can't set passwords on this view but it does honor them.
+- 编辑、输入、保存需要先通过全站密码
+- 只读访问默认仍可公开
+- 仍可为单条笔记设置独立密码
 
-![copy screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_simple.png)
+### 3. 读写都保护
 
-Installation
-------------
+```php
+$site_password_mode = true;
+$default_global_access = 'password';
+```
 
-No configuration should be needed as long as mod_rewrite is enabled and the web server is allowed to write to the `_notes` data directory. This data directory is set in `config.php` so if you want to change it to the folder used by the original pereorga/minimalist-web-notepad version then change it there. All the notes are stored as text files so a server running Apache (or Nginx) should be enough, no databases required.
+效果：
 
-If notes aren't saving then please check the permissions on the `_notes` directory - 0755 or 744 should be all that is needed.
+- 编辑、输入、保存需要全站密码
+- 只读访问默认也需要全站密码
+- 如果想让某一条笔记公开只读，可以在该笔记的“访问”设置中勾选 `允许访客直接只读访问`
 
-![permissions screenshot](https://raw.github.com/domOrielton/minimal-web-notepad/screenshots/mn_permissions.png)
+## 单条笔记访问设置
 
-There is also a `setup.php` page that can be used to check the `_notes` directory exists and can be written to. If you are having difficulty saving notes it may be worth deleting the `_notes` directory and then going to the `setup.php` page to create the folder. If all is working ok then you can delete the `setup.php` file if you wish.
+在笔记页面底部点击“访问”按钮，可以为当前笔记设置：
 
-There may be scenarios where the $base_url variable in `config.php` needs to be replaced with the hardcoded URL path of your installation. If that is the case just replace the line in `config.php` beginning with  `$base_url = dirname('//'` with `$base_url ='http://actualURL.com/notes'` replacing actualURL.com/notes with whatever is relevant for your installation.
+- 单条笔记密码
+- 允许访客直接只读访问
+- 移除当前笔记密码
 
-### On Apache
+说明：
 
-You may need to enable mod_rewrite and set up `.htaccess` files in your site configuration.
-See [How To Set Up mod_rewrite for Apache](https://www.digitalocean.com/community/tutorials/how-to-set-up-mod_rewrite-for-apache-on-ubuntu-14-04).
+- 单条笔记密码和全站密码模式可以同时存在
+- “允许访客直接只读访问”只影响只读页面，不影响写入保护
 
-## On nginx
+## 路由说明
 
-On nginx, you will need to ensure nginx.conf is configured correctly to ensure the application works as expected.
-Please check the nginx.conf.example file or the [view without password issue](https://github.com/domOrielton/minimal-web-notepad/issues/4). Credit to [eonegh](https://github.com/eonegh) for the example file.
+- `/note-name`：编辑页
+- `/note-name?view`：只读页
+- `/note-name?simple`：简洁输入模式
+
+笔记名仅允许：
+
+- 英文大小写
+- 数字
+- 中横线 `-`
+
+## 配置项说明
+
+`config.php` 中常用配置：
+
+- `$base_url`：站点安装路径，默认自动识别
+- `$data_directory`：笔记保存目录
+- `$allow_menu`：是否显示底部菜单
+- `$allow_noteslist`：是否启用笔记列表功能
+- `$noteslist_password`：笔记列表密码，留空时列表页不可用
+- `$site_password_mode`：是否启用全站密码模式
+- `$password`：全站密码
+- `$default_global_access`：全局默认访问方式，支持 `public` 或 `password`
+
+## 安全说明
+
+- 这不是加密笔记工具，密码保护只能阻止普通直接访问，不能替代真正的加密
+- 发布前请务必修改默认全站密码，不要直接使用 `password`
+- 建议保持 `_notes/` 目录只能通过 PHP 间接访问
+- 当前版本已删除公开的 `setup.php`，避免泄露服务器状态和目录权限信息
+- 不建议把真实隐私、账号、密钥、令牌直接保存在笔记中
+
+## GitHub 提交建议
+
+仓库已包含 `.gitignore`，默认不会提交以下内容：
+
+- `_notes/` 中的实际笔记内容
+- 日志文件
+- 压缩包
+
+如果你准备上传到 GitHub，建议再检查一次：
+
+- 是否修改了默认密码
+- 是否有你自己的测试笔记残留
+- 是否有临时截图、日志、压缩包放进仓库目录
+
+## 兼容说明
+
+### Apache
+
+请确保：
+
+- 已启用 `mod_rewrite`
+- 站点配置允许 `.htaccess`
+
+### Nginx
+
+如需使用 Nginx，请参考仓库中的 `nginx.conf.example` 自行调整重写规则。
+
+## 致谢
+
+- 原项目：[domOrielton/minimal-web-notepad](https://github.com/domOrielton/minimal-web-notepad)
+- 上游灵感来源：[pereorga/minimalist-web-notepad](https://github.com/pereorga/minimalist-web-notepad)

@@ -1,42 +1,46 @@
 <?php
-# https://gist.github.com/4692807
 namespace Protect;
-# Will protect a page with a simple password. The user will only need
-# to input the password once. After that their session will be enough
-# to get them in. The optional scope allows access on one page to
-# grant access on another page. If not specified then it only grants
-# access to the current page.
-function with($form, $password, $passwordhash=null,$allowReadOnlyView=null, $scope=null) {
-	//writeToLog('Starting with.');
-  if( !$scope ) $scope = current_url();
-  $session_key = 'password_protect_'.preg_replace('/\W+/', '_', $scope);
-  if (!isset($_SESSION)) session_start();
-  # Check the POST for access
-  if (!empty($_POST['password']))
-  {
-	$isPasswordCorrect = false;
-	// first check against the password hash
-	$isPasswordCorrect = password_verify($_POST['password'], $passwordhash);
 
-	// if there wasn't a password hash passed then just check plain text
-	if( $_POST['password'] == $password && empty($passwordhash) ) {  $isPasswordCorrect=true;}
-
-	if ($isPasswordCorrect) {
-    // set session variables with required values
-  	$_SESSION[$session_key] = true;
-  	if (!empty($passwordhash)) {
-  			$_SESSION[$session_key.'hash'] = $passwordhash;
-  			}
-    if (!empty($allowReadOnlyView)) {
-        $_SESSION[$session_key.'allowReadOnlyView'] = 1;
-    }
-  	redirect(current_url());
-	}
+// 简单密码保护：验证通过一次后，依赖 Session 维持访问状态。
+function with($form, $password, $passwordhash = null, $allowReadOnlyView = null, $scope = null) {
+  if (!$scope) {
+    $scope = current_scope_path();
   }
-  # If user has access then simply return so original page can render.
-  if(isset($_SESSION[$session_key])) {if( $_SESSION[$session_key] ) return;}
-  require $form;
+  $session_key = 'password_protect_' . preg_replace('/\W+/', '_', $scope);
+  ensure_session_started();
+  $passwordhash = is_string($passwordhash) ? $passwordhash : '';
 
+  if (!empty($_POST['password'])) {
+	  $isPasswordCorrect = false;
+	  if ($passwordhash !== '') {
+		  $isPasswordCorrect = password_verify($_POST['password'], $passwordhash);
+	  }
+
+	  if ($_POST['password'] == $password && empty($passwordhash)) {
+      $isPasswordCorrect = true;
+    }
+
+	  if ($isPasswordCorrect) {
+      session_regenerate_id(true);
+      $_SESSION[$session_key] = true;
+      if (!empty($passwordhash)) {
+        $_SESSION[$session_key . 'hash'] = $passwordhash;
+      }
+      if (!empty($allowReadOnlyView)) {
+        $_SESSION[$session_key . 'allowReadOnlyView'] = 1;
+      }
+      // 保留当前请求路径与查询参数，避免只读页验证后跳回编辑页。
+      redirect(server_value('REQUEST_URI', request_uri_path()));
+	  }
+  }
+
+  if (isset($_SESSION[$session_key])) {
+    if ($_SESSION[$session_key]) {
+      return;
+    }
+  }
+
+  require $form;
   exit;
 }
 

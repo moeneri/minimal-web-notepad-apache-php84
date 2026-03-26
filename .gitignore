@@ -1,0 +1,8 @@
+_notes/*
+!_notes/.htaccess
+
+*.log
+log.txt
+*.zip
+Thumbs.db
+.DS_Store

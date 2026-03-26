@@ -3,4 +3,4 @@
     echo gmdate("Y-m-d\TH:i:s\Z", filemtime($path));
 } ?>"></div>
 <script src="modules/js/tinyago.min.js"></script>
-<script src="modules/js/lastsaved.min.js"></script>
+<script src="modules/js/lastsaved.js"></script>

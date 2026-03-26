@@ -1,16 +1,92 @@
-function passwordRequest_Add(requestToSend) {
-  var notepwd = (document.getElementById("notepwd")) ? document.getElementById("notepwd").value : '';
-  if (!isEmpty(notepwd)) {
-    requestToSend = requestToSend + '&notepwd=' + encodeURIComponent(notepwd);
+var accessSettingsPending = false;
+var pendingAccessPassword = '';
+var pendingAllowReadOnlyView = null;
+var pendingRemovePassword = '';
+
+function passwordField() {
+  return document.getElementById("notepwd");
+}
+
+function allowReadOnlyField() {
+  return document.getElementById("allowReadOnlyView");
+}
+
+function passwordMessage() {
+  return document.getElementById("pwdMessage");
+}
+
+function removePasswordContainer() {
+  return document.getElementById("removePassword");
+}
+
+function markAccessSettingsPending() {
+  accessSettingsPending = true;
+}
+
+function setPendingAccessSettings(passwordValue, allowReadOnlyValue, removePasswordValue) {
+  pendingAccessPassword = passwordValue || '';
+  pendingAllowReadOnlyView = (typeof allowReadOnlyValue === "boolean") ? allowReadOnlyValue : null;
+  pendingRemovePassword = removePasswordValue || '';
+  markAccessSettingsPending();
+}
+
+function clearPendingAccessSettings() {
+  accessSettingsPending = false;
+  pendingAccessPassword = '';
+  pendingAllowReadOnlyView = null;
+  pendingRemovePassword = '';
+}
+
+function handleAccessSettingsSaveSuccess() {
+  var removePassword = removePasswordContainer();
+  var allowReadOnlyView = allowReadOnlyField();
+
+  if (pendingAllowReadOnlyView !== null && allowReadOnlyView) {
+    allowReadOnlyView.checked = pendingAllowReadOnlyView;
   }
-  if ( document.getElementById("allowReadOnlyView").checked ) {
+
+  if (removePassword) {
+    var hasPassword = removePassword.style.display !== "none";
+    if (pendingRemovePassword === "1") {
+      hasPassword = false;
+    }
+    if (!isEmpty(pendingAccessPassword)) {
+      hasPassword = true;
+    }
+    removePassword.style.display = hasPassword ? "inline" : "none";
+  }
+
+  clearPendingAccessSettings();
+}
+
+function passwordRequest_Add(requestToSend) {
+  var notepwd = passwordField();
+  var allowReadOnlyView = allowReadOnlyField();
+  var notepwdValue = accessSettingsPending ? pendingAccessPassword : (notepwd ? notepwd.value : '');
+  var allowReadOnlyValue = accessSettingsPending && pendingAllowReadOnlyView !== null
+    ? pendingAllowReadOnlyView
+    : !!(allowReadOnlyView && allowReadOnlyView.checked);
+
+  if (!isEmpty(notepwdValue)) {
+    requestToSend = requestToSend + '&notepwd=' + encodeURIComponent(notepwdValue);
+  }
+
+  if (allowReadOnlyValue) {
     requestToSend = requestToSend + '&allowReadOnlyView=1';
   }
+
+  if (accessSettingsPending) {
+    requestToSend = requestToSend + '&saveAccessSettings=1';
+  }
+
   return requestToSend;
 }
 
 function passwordRequest_Remove(requestToSend) {
-  var removePassword = (document.getElementById("hdnRemovePassword")) ? document.getElementById("hdnRemovePassword").value : '';
+  var removePassword = pendingRemovePassword;
+  if (isEmpty(removePassword) && document.getElementById("hdnRemovePassword")) {
+    removePassword = document.getElementById("hdnRemovePassword").value;
+  }
   if (!isEmpty(removePassword)) {
     requestToSend = requestToSend + '&removePassword=' + encodeURIComponent(removePassword);
   }
@@ -18,6 +94,7 @@ function passwordRequest_Remove(requestToSend) {
 }
 
 function metadataGet(requestToSend) {
+  var notepwd = accessSettingsPending ? pendingAccessPassword : ((passwordField()) ? passwordField().value : '');
   if (!isEmpty(notepwd)) {
     requestToSend = requestToSend + '&metadataGet=1';
   }
@@ -29,31 +106,37 @@ function isEmpty(value) {
 }
 
 function passwordRemove() {
+  var allowReadOnlyView = allowReadOnlyField();
+  setPendingAccessSettings('', !!(allowReadOnlyView && allowReadOnlyView.checked), "1");
   document.getElementById("hdnRemovePassword").value = "1";
   uploadContent(true);
   toggleModal_Password();
   document.getElementById("hdnRemovePassword").value = "";
-  showRemovePassword();
 }
 
 function submitPassword() {
-  if (isValid(notepwd.value)) {
-    uploadContent(true);
+  var notepwd = passwordField();
+  var allowReadOnlyView = allowReadOnlyField();
+  var pwdMessage = passwordMessage();
+
+  setPendingAccessSettings(
+    notepwd ? notepwd.value : '',
+    !!(allowReadOnlyView && allowReadOnlyView.checked),
+    ''
+  );
+  uploadContent(true);
+
+  if (pwdMessage) {
     pwdMessage.innerHTML = "";
-    showRemovePassword();
-    toggleModal_Password();
-  } else {
-    pwdMessage.innerHTML = "Please enter a password<br>";
   }
+
+  toggleModal_Password();
 }
 
-// https://www.w3schools.com/howto/howto_js_trigger_button_enter.asp
-var passwordInput = document.getElementById("notepwd");
-// Execute a function when the user releases a key on the keyboard
-if (passwordInput) {
-passwordInput.addEventListener("keyup", function(event) {
-  event.preventDefault(); // Cancel the default action, if needed
-  if (event.keyCode === 13) {  // Number 13 is the "Enter" key on the keyboard
-    document.getElementById("submitpwd").click(); // Trigger the button element with a click
+// 密码输入框是弹窗动态生成的，用事件代理兼容回车提交。
+document.addEventListener("keyup", function(event) {
+  if (event.target && event.target.id === "notepwd" && event.key === "Enter") {
+    event.preventDefault();
+    document.getElementById("submitpwd").click();
   }
-}); }
+});

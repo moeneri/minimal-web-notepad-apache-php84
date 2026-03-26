@@ -1,6 +1,12 @@
-var textareaAdd = document.getElementById('contentAdd'); // used by the simple view
+var textareaAdd = document.getElementById('contentAdd'); // 简洁模式下用于快速追加内容
 
 textareaAdd.onkeydown = function(e) {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+    e.preventDefault();
+    manualSave();
+    return;
+  }
+
   if (e.keyCode === 9 || e.which === 9) {
     e.preventDefault();
     var s = this.selectionStart;
